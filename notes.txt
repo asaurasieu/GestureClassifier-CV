@@ -1,3 +1,101 @@
-clap.jpg - Hand Landmarker
-ok.png - Hand Landmarker 
+================================================================================
+Google MediaPipe / AI Edge Landmarkers — Reference Notes
+================================================================================
+Sources:
+  - Task behavior & architecture: Official Google AI Edge documentation
+    (MediaPipe Tasks vision APIs).
+  - Pre-trained .task model bundles: litert-community on Hugging Face
+    (community-hosted MediaPipe / LiteRT task files for local inference).
 
+--------------------------------------------------------------------------------
+0. Model downloads (README — where the models came from)
+--------------------------------------------------------------------------------
+
+Store files under: models/
+
+| Landmarker   | Hugging Face repository | Suggested local path |
+|--------------|-------------------------|----------------------|
+| Face         | litert-community/MediaPipe-FaceLandmarker | models/face_landmarker.task |
+| Hand (full)  | litert-community/MediaPipe-HandLandmarker-Full | models/hand_landmarker.task |
+| Pose (lite)  | litert-community/MediaPipe-PoseLandmarker-Lite | models/pose_landmarker_lite.task |
+
+URLs:
+  Face:  https://huggingface.co/litert-community/MediaPipe-FaceLandmarker
+  Hand:  https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full
+  Pose:  https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite
+
+Download (from project root; filenames match each repo’s main branch):
+  curl -L "https://huggingface.co/litert-community/MediaPipe-FaceLandmarker/resolve/main/face_landmarker.task" -o models/face_landmarker.task
+  curl -L "https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task" -o models/hand_landmarker.task
+  curl -L "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite/resolve/main/pose_landmarker_lite.task" -o models/pose_landmarker_lite.task
+
+--------------------------------------------------------------------------------
+1. Project gesture → landmarker mapping
+--------------------------------------------------------------------------------
+
+| Asset                  | Primary task(s)        | Gesture / expression |
+|------------------------|------------------------|----------------------|
+| clap.jpg               | Hand Landmarker        | Both hands move toward and away from each other (clap) |
+| ok.png                 | Hand Landmarker        | Thumb and index fingertips touch; other fingers extended |
+| one_hand_up.png        | Hand + Pose Landmarker | One open hand raised |
+| praying.jpg            | Hand Landmarker        | Both palms together; fingertips pointing up |
+| sad.png                | Face Landmarker        | Mouth corners down; inner eyebrows raised |
+| surprised.png          | Face Landmarker        | Open mouth; eyes widened; eyebrows raised |
+| tongue_out.jpg         | Additional classifier  | Visible tongue in mouth region (not a built-in blendshape task) |
+| two_hands_open.jpg     | Hand Landmarker        | Both palms open with fingers extended |
+
+--------------------------------------------------------------------------------
+2. Face Landmarker
+--------------------------------------------------------------------------------
+
+The Face Landmarker task bundles three models:
+
+  a) Face detection
+     - Detects faces and a small set of key facial landmarks.
+     - Architecture: BlazeFace short-range — lightweight SSD (Single Shot Detector)
+       with a custom encoder; typical input 128×128.
+
+  b) Face landmarks
+     - Full 3D face mesh on top of detection.
+     - Output: ~478 3D face landmarks per face.
+
+  c) Blendshapes
+     - Takes face-landmark output and predicts 52 blendshape scores (facial expression).
+
+Use for: sad.png, surprised.png (expression cues from landmarks / blendshapes).
+Model file: see section 0 (MediaPipe-FaceLandmarker).
+
+--------------------------------------------------------------------------------
+3. Hand Landmarker
+--------------------------------------------------------------------------------
+
+Model bundle (two stages):
+
+  a) Palm detection — BlazePalm (single-shot detector).
+
+  b) Hand landmarks
+     - 21 3D knuckle/keypoint coordinates per detected hand region.
+     - Trained on ~30K real-world images.
+
+Use for: clap, ok, praying, two open hands; combine with Pose for raised hand.
+Model file: see section 0 (MediaPipe-HandLandmarker-Full).
+
+--------------------------------------------------------------------------------
+4. Pose Landmarker
+--------------------------------------------------------------------------------
+
+Outputs body pose in image coordinates and 3D world coordinates.
+
+Two-stage pipeline:
+
+  a) Pose detection — detects people with a few key pose landmarks.
+
+  b) Pose landmarker — full body mapping; ~33 3D pose landmarks.
+
+Underlying approach: BlazePose with the GHUM 3D human shape pipeline for full 3D
+body pose in images or video.
+
+Use with Hand Landmarker for: one_hand_up.png (raised hand + body context).
+Model file: see section 0 (MediaPipe-PoseLandmarker-Lite).
+
+================================================================================
